@@ -2,10 +2,6 @@ __pycache__/
 *.pyc
 sheets/
 users/
-__pycache__
-templates   
-static      
-fichas  
+__pycache__ 
 instance/
 .venv/
-secret_key
