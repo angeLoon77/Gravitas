@@ -1,8 +1,9 @@
 import json
+import re
 import uuid
 import os
 from pathlib import Path
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 folder = Path(__file__).resolve().parent / "sheets"
 
@@ -11,8 +12,13 @@ fields = ("level", "vigor", "dexterity", "might", "willpower", "dice")
 
 Attrs = tuple[int, ...]
 
+ID_RE = re.compile(r"[0-9a-f]{8}")
+
 
 def _path(id_: str) -> Path:
+    # só aceita ids no formato do new_id(); impede "../" e caminhos fora da pasta
+    if not isinstance(id_, str) or not ID_RE.fullmatch(id_):
+        raise ValueError(f"invalid sheet id: {id_!r}")
     return folder / f"{id_}.json"
 
 
@@ -21,7 +27,15 @@ def new_id() -> str:
     return uuid.uuid4().hex[:8]
 
 
-def save_data(id_: str, name: str, attrs: Attrs, inventory=None) -> None:
+def _owner_of(file_path: Path) -> Optional[str]:
+    try:
+        data = json.loads(file_path.read_text(encoding="utf-8"))
+        return data.get("owner")
+    except (OSError, json.JSONDecodeError, AttributeError):
+        return None
+
+
+def save_data(id_: str, name: str, attrs: Attrs, inventory=None, owner=None) -> None:
 
     if attrs is None or len(attrs) != len(fields):
         raise ValueError(f"attrs must have {len(fields)} : values{fields}")
@@ -29,15 +43,22 @@ def save_data(id_: str, name: str, attrs: Attrs, inventory=None) -> None:
     if inventory is None:
         inventory = {}
 
+    file_path = _path(id_)
+
+    # uma ficha que tem dono só pode ser sobrescrita pelo próprio dono
+    current_owner = _owner_of(file_path)
+    if current_owner is not None and current_owner != owner:
+        raise ValueError(f"sheet '{id_}' not found")
+
     content = {
         "id": id_,
         "name": name,
+        "owner": owner,
         "attrs": dict(zip(fields, attrs)),
         "inventory": inventory,
     }
 
     folder.mkdir(exist_ok=True)
-    file_path = _path(id_)
     # Escreve num arquivo temporário e só então troca pelo definitivo.
     # Assim, se o programa fechar no meio, a ficha antiga continua intacta.
     temporary = file_path.with_suffix(".tmp")
@@ -47,9 +68,10 @@ def save_data(id_: str, name: str, attrs: Attrs, inventory=None) -> None:
     os.replace(temporary, file_path)
 
 
-def load_data(id_: str) -> Tuple[str, Attrs, dict]:
+def load_data(id_: str, owner=None) -> Tuple[str, Attrs, dict]:
+    file_path = _path(id_)
     try:
-        data = json.loads(_path(id_).read_text(encoding="utf-8"))
+        data = json.loads(file_path.read_text(encoding="utf-8"))
         attrs = tuple(int(data["attrs"][field]) for field in fields)
         raw_inventory = data.get("inventory", {})
         inventory = {str(item): int(qtd) for item, qtd in raw_inventory.items()}
@@ -59,23 +81,32 @@ def load_data(id_: str) -> Tuple[str, Attrs, dict]:
     except (json.JSONDecodeError, KeyError, TypeError, ValueError, AttributeError):
         raise ValueError(f"Sheet '{id_}' is corrupted") from None
 
+    # se foi informado um dono, a ficha precisa ser dele
+    if owner is not None and data.get("owner") != owner:
+        raise ValueError(f"sheet '{id_}' not found")
+
     return str(data.get("name", id_)), attrs, inventory
 
 
-def list_sheets() -> List[Tuple[str, str]]:
-    "Devolve [(id, nome), ...] ordenado por nome. Ignora arquivos quebrados."
+def list_sheets(owner=None) -> List[Tuple[str, str]]:
+    "Devolve [(id, nome), ...] ordenado por nome. Com owner, só as fichas dele."
     sheets = []
     for arg in folder.glob("*.json"):
         try:
             data = json.loads(arg.read_text(encoding="utf-8"))
+            if owner is not None and data.get("owner") != owner:
+                continue
             sheets.append((arg.stem, str(data.get("name", arg.stem))))
-        except (OSError, json.JSONDecodeError):
+        except (OSError, json.JSONDecodeError, AttributeError):
             continue
     return sorted(sheets, key=lambda f: f[1].lower())
 
 
-def delete_sheet(id_: str) -> None:
-    _path(id_).unlink(missing_ok=True)
+def delete_sheet(id_: str, owner=None) -> None:
+    file_path = _path(id_)
+    if owner is not None and _owner_of(file_path) != owner:
+        raise ValueError(f"sheet '{id_}' not found")
+    file_path.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
@@ -84,32 +115,53 @@ if __name__ == "__main__":
     attrs = (5, 1, 1, 1, 1, 4)    # level, vigor, dexterity, might, willpower, dice
     created = []
 
-    # tests
+    def expect_error(label, func, *args, **kwargs):
+        try:
+            func(*args, **kwargs)
+            print(f"{label}: FALHOU (não deu erro)")
+        except ValueError as err:
+            print(f"{label}: Error: {err}")
+
+    def new_test_id():
+        id_ = new_id()
+        created.append(id_)
+        return id_
 
     try:
+        # 1. ida e volta com inventário
         inv = Inventory()
         inv.add_item("potion", 3)
-        id1 = new_id()
-        created.append(id1)
+        id1 = new_test_id()
         save_data(id1, "test", attrs, inv.to_dict())
         name, loaded_attrs, loaded_inv = load_data(id1)
         new = Inventory.from_dict(loaded_inv)
         print("1:", name, loaded_attrs, new.list_items())
 
-        id2 = new_id()
-        created.append(id2)
+        # 2. sem inventário: deve voltar {}
+        id2 = new_test_id()
         save_data(id2, "test sem inventario", attrs)
         print("2:", load_data(id2)[2])
 
-        id3 = new_id()
-        created.append(id3)
+        # 3. inventário corrompido (lista em vez de dicionário): deve dar "corrupted"
+        id3 = new_test_id()
         save_data(id3, "test corrompido", attrs, [1, 2])
-        try:
-            load_data(id3)
-        except ValueError as err:
-            print(f"3: Error: {err}")
+        expect_error("3", load_data, id3)
+
+        # 4. donos: cada conta só lista, abre, sobrescreve e apaga as próprias fichas
+        id4 = new_test_id()
+        save_data(id4, "test da alice", attrs, owner="alice")
+        print("4a alice lista:", [n for sid, n in list_sheets(owner="alice") if sid == id4])
+        print("4b bob lista:", [n for sid, n in list_sheets(owner="bob") if sid == id4])
+        expect_error("4c bob abre", load_data, id4, owner="bob")
+        expect_error("4d bob apaga", delete_sheet, id4, owner="bob")
+        expect_error("4e bob sobrescreve", save_data, id4, "invasao", attrs, owner="bob")
+        expect_error("4f sem dono sobrescreve", save_data, id4, "invasao", attrs)
+        print("4g alice abre:", load_data(id4, owner="alice")[0])
+
+        # 5. id fora do formato (tentativa de sair da pasta)
+        expect_error("5 id invalido", load_data, "../users/alice")
     finally:
         for sheet_id in created:
             delete_sheet(sheet_id)
 
-    print("remaining sheets:", list_sheets())
+    print("fichas restantes:", list_sheets())
