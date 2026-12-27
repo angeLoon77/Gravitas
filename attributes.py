@@ -91,18 +91,3 @@ def player_stats(attrs):
     magic_armor = dice_calculator("willpower_dice", attrs)
 
     return health, mana, armor, magic_armor
-
-## TESTES
-
-try:
-    attrs = choose_player_attributes()
-    print(player_stats(attrs))
-    print(dice_calculator("vigor_dice", attrs))
-    print(dice_calculator("dexterity_dice", attrs))
-    print(dice_calculator("might_dice", attrs))
-    print(dice_calculator("willpower_dice", attrs))
-
-    print(calc_debuffs(attrs, ["enraged", "slowed"]))
-
-except ValueError as err:
-    print(f"Error: {err}")
