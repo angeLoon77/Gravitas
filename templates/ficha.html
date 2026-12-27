@@ -1,0 +1,50 @@
+
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ficha · Fábula Ultima</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='ficha.css') }}">
+</head>
+<body>
+  <!-- Tudo começa escondido: o ficha.js pergunta ao servidor se há login e só então mostra a tela certa. -->
+  <header class="toolbar" id="toolbar" hidden>
+    <div class="who">
+      <span>Conta: <strong id="who"></strong></span>
+      <button id="btn-out" type="button" class="linklike">Sair</button>
+    </div>
+    <div class="row">
+      <label for="players" class="sr">Jogador</label>
+      <select id="players"></select>
+      <button id="btn-new" type="button">＋ Novo</button>
+      <button id="btn-del" type="button" class="danger">🗑 Excluir</button>
+    </div>
+  </header>
+
+  <section id="auth" class="authbox" hidden>
+    <h1><span class="hl hl-white">Ficha · Fábula Ultima</span></h1>
+    <form id="auth-form" novalidate>
+      <label>Usuário
+        <input id="a-user" name="username" autocomplete="username" autocapitalize="none"
+               spellcheck="false" maxlength="20" required>
+      </label>
+      <label>Senha
+        <input id="a-pass" name="password" type="password" autocomplete="current-password"
+               maxlength="32" required>
+      </label>
+      <p class="hint">Usuário: 3 a 20 letras minúsculas, números ou _<br>Senha: 8 a 32 caracteres.</p>
+      <p id="auth-error" class="auth-error" role="alert"></p>
+      <div class="auth-buttons">
+        <button type="submit" data-mode="login" class="primary">Entrar</button>
+        <button type="submit" data-mode="register">Criar conta</button>
+      </div>
+    </form>
+  </section>
+
+  <main id="sheet"></main>
+  <div id="toast" role="status"></div>
+
+  <script src="{{ url_for('static', filename='ficha.js') }}"></script>
+</body>
+</html>
