@@ -3,15 +3,18 @@
 O site (app.py) só traduz pedidos HTTP em chamadas destas funções. As regras de
 jogo vêm do SEU attributes.py (dados, PV, PM, defesas, condições); guardar e
 ler é com o storage.py; o limite de itens é do seu inventory.py.
+
+Toda função recebe o `owner` (id do usuário logado) como PRIMEIRO parâmetro e o
+repassa ao storage, que só deixa mexer nas fichas desse dono. Como não tem valor
+padrão, esquecer de passar o dono dá erro na hora, em vez de abrir fichas alheias.
 """
-import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import storage
 from attributes import (calc_debuffs, default_player_attributes,
                         dice_calculator, player_stats)
 from inventory import max_items, Inventory
-from storage import Sheet
+from storage import ID_RE, Sheet
 
 # Mesmas regras do choose_player_attributes(): de 1 a 4 pontos por atributo.
 MIN_POINTS, MAX_POINTS = 1, 4
@@ -28,15 +31,21 @@ CONDICOES = [("slowed", "Lento"), ("shaken", "Abalado"), ("knocked", "Nocauteado
              ("weakened", "Enfraquecido"), ("enraged", "Enfurecido"),
              ("poisoned", "Envenenado")]
 
-_ID = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
-
 
 # ----------------------------------------------------------------- validações
 def _id(id_: Any) -> str:
-    """O id vem da URL e vira nome de arquivo: só letras, números, _ e -."""
-    if not isinstance(id_, str) or not _ID.match(id_):
+    """O id vem da URL e vira nome de arquivo: só o formato do storage.new_id()."""
+    if not isinstance(id_, str) or not ID_RE.fullmatch(id_):
         raise ValueError(f"Sheet '{id_}' not found.")
     return id_
+
+
+def _owner(owner: Any) -> str:
+    """Sem dono o storage não filtra nada (owner=None vale para 'todas'), então o
+    service recusa dono vazio: é a última barreira contra abrir fichas alheias."""
+    if not isinstance(owner, str) or not owner:
+        raise ValueError("An owner is required.")
+    return owner
 
 
 def _int(value: Any, label: str) -> int:
@@ -61,21 +70,21 @@ def _to_store(value: int, maximum: int) -> Optional[int]:
     return None if value >= maximum else value
 
 
-def _with_points(attrs: tuple, key: str, points: int) -> tuple:
+def _with_points(attrs: Tuple[int, ...], key: str, points: int) -> Tuple[int, ...]:
     lista = list(attrs)
     lista[POSICAO[key]] = points
     return tuple(lista)
 
 
 # ------------------------------------------------------------------- leitura
-def list_sheets() -> List[Dict[str, str]]:
-    return [{"id": i, "name": n} for i, n in storage.list_sheets()]
+def list_sheets(owner: str) -> List[Dict[str, str]]:
+    return [{"id": i, "name": n} for i, n in storage.list_sheets(_owner(owner))]
 
 
-def view(id_: str) -> Dict[str, Any]:
+def view(owner: str, id_: str) -> Dict[str, Any]:
     """Tudo o que a tela precisa, já calculado pelo seu attributes.py."""
-    id_ = _id(id_)
-    sheet = storage.load_data(id_)
+    owner, id_ = _owner(owner), _id(id_)
+    sheet = storage.load_sheet(id_, owner)
     health, mana, armor, magic_armor = player_stats(sheet.attrs)
     now = calc_debuffs(sheet.attrs, sheet.conditions)
     hp = _current(sheet.hp, health)
@@ -95,7 +104,7 @@ def view(id_: str) -> Dict[str, Any]:
                         for n in range(MIN_POINTS, MAX_POINTS + 1)],
         })
 
-    items = [{"name": n, "quantity": q} for n, q in sheet.inventory.list_items()]
+    items = [{"name": n, "quantity": q} for n, q in Inventory.from_dict(sheet.inventory).list_items()]
     return {
         "id": id_,
         "name": sheet.name,
@@ -112,18 +121,19 @@ def view(id_: str) -> Dict[str, Any]:
 
 
 # ------------------------------------------------------------------ mudanças
-def create(name: Any) -> str:
+def create(owner: str, name: Any) -> str:
     nome = name.strip() if isinstance(name, str) and name.strip() else "Novo jogador"
-    sheet = Sheet(nome, default_player_attributes(), Inventory(), [])
+    sheet = Sheet(nome, default_player_attributes(), {}, [])
     id_ = storage.new_id()
-    storage.save_data(id_, sheet)
+    owner = _owner(owner)
+    storage.save_sheet(id_, sheet, owner)
     return id_
 
 
-def update_profile(id_: str, name: Any = None, level: Any = None,
+def update_profile(owner: str, id_: str, name: Any = None, level: Any = None,
                    points: Any = None) -> None:
-    id_ = _id(id_)
-    sheet = storage.load_data(id_)
+    owner, id_ = _owner(owner), _id(id_)
+    sheet = storage.load_sheet(id_, owner)
     attrs = list(sheet.attrs)
 
     if name is not None:
@@ -154,48 +164,50 @@ def update_profile(id_: str, name: Any = None, level: Any = None,
         attrs=novo,
         hp=None if sheet.hp is None else _to_store(min(sheet.hp, health), health),
         mp=None if sheet.mp is None else _to_store(min(sheet.mp, mana), mana))
-    storage.save_data(id_, sheet)
+    storage.save_sheet(id_, sheet, owner)
 
 
-def change_vitals(id_: str, hp: Any = 0, mp: Any = 0) -> None:
+def change_vitals(owner: str, id_: str, hp: Any = 0, mp: Any = 0) -> None:
     """hp e mp são VARIAÇÕES (ex.: -5 tira 5 de PV). O resultado fica entre 0 e o máximo."""
-    id_ = _id(id_)
-    sheet = storage.load_data(id_)
+    owner, id_ = _owner(owner), _id(id_)
+    sheet = storage.load_sheet(id_, owner)
     health, mana, _, _ = player_stats(sheet.attrs)
     novo_hp = max(0, min(health, _current(sheet.hp, health) + _int(hp, "hp")))
     novo_mp = max(0, min(mana, _current(sheet.mp, mana) + _int(mp, "mp")))
-    storage.save_data(id_, sheet._replace(hp=_to_store(novo_hp, health),
-                                          mp=_to_store(novo_mp, mana)))
+    storage.save_sheet(id_, sheet._replace(hp=_to_store(novo_hp, health),
+                                           mp=_to_store(novo_mp, mana)), owner)
 
 
-def set_condition(id_: str, key: str, active: Any) -> None:
-    id_ = _id(id_)
+def set_condition(owner: str, id_: str, key: str, active: Any) -> None:
+    owner, id_ = _owner(owner), _id(id_)
     if key not in {k for k, _ in CONDICOES}:
         raise ValueError(f"Invalid condition: {key}")
     if not isinstance(active, bool):
         raise ValueError("active must be true or false.")
-    sheet = storage.load_data(id_)
+    sheet = storage.load_sheet(id_, owner)
     ligadas = set(sheet.conditions)
     if active:
         ligadas.add(key)
     else:
         ligadas.discard(key)
-    storage.save_data(id_, sheet._replace(conditions=sorted(ligadas)))
+    storage.save_sheet(id_, sheet._replace(conditions=sorted(ligadas)), owner)
 
 
-def add_item(id_: str, name: Any, quantity: Any = 1) -> None:
-    id_ = _id(id_)
-    sheet = storage.load_data(id_)
-    sheet.inventory.add_item(_text(name, "Item name"), _int(quantity, "Quantity"))
-    storage.save_data(id_, sheet)
+def add_item(owner: str, id_: str, name: Any, quantity: Any = 1) -> None:
+    owner, id_ = _owner(owner), _id(id_)
+    sheet = storage.load_sheet(id_, owner)
+    inventory = Inventory.from_dict(sheet.inventory)       # o limite de 6 é do add_item
+    inventory.add_item(_text(name, "Item name"), _int(quantity, "Quantity"))
+    storage.save_sheet(id_, sheet._replace(inventory=inventory.to_dict()), owner)
 
 
-def remove_item(id_: str, name: Any, quantity: Any = 1) -> None:
-    id_ = _id(id_)
-    sheet = storage.load_data(id_)
-    sheet.inventory.remove_item(_text(name, "Item name"), _int(quantity, "Quantity"))
-    storage.save_data(id_, sheet)
+def remove_item(owner: str, id_: str, name: Any, quantity: Any = 1) -> None:
+    owner, id_ = _owner(owner), _id(id_)
+    sheet = storage.load_sheet(id_, owner)
+    inventory = Inventory.from_dict(sheet.inventory)
+    inventory.remove_item(_text(name, "Item name"), _int(quantity, "Quantity"))
+    storage.save_sheet(id_, sheet._replace(inventory=inventory.to_dict()), owner)
 
 
-def delete(id_: str) -> None:
-    storage.delete_sheet(_id(id_))
+def delete(owner: str, id_: str) -> None:
+    storage.delete_sheet(_id(id_), _owner(owner))

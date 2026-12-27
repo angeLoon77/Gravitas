@@ -6,3 +6,6 @@ __pycache__
 templates   
 static      
 fichas  
+instance/
+.venv/
+secret_key
