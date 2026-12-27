@@ -1,0 +1,175 @@
+:root {
+  --bg: #0b0e11;
+  --ink: #f4f4f1;
+  --muted: #9aa3ad;
+  --line: #262d35;
+  --panel: #151a20;
+  --blue: #2b6cb0;
+  --orange: #b45f06;
+  --gold: #e6b422;
+  --red: #ff6b6b;
+  --hp: #e5534b;
+  --mp: #3b82f6;
+  --on: #7c5cff;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: radial-gradient(rgba(255, 255, 255, .08) 1px, transparent 1px);
+  background-size: 22px 22px;
+  color: var(--ink);
+  font: 600 15px/1.6 "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* "display" das nossas regras é mais forte que o atributo hidden; sem isto, hidden não esconde. */
+[hidden] { display: none !important; }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* ---------- barra de jogadores ---------- */
+.toolbar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center;
+  max-width: 560px; margin: 0 auto; padding: 10px 12px;
+  background: rgba(11, 14, 17, .92); backdrop-filter: blur(4px);
+}
+.toolbar .who {
+  flex: 1 1 100%; min-width: 0; display: flex; justify-content: space-between; align-items: center;
+  font-size: 13px; color: var(--muted);
+}
+.toolbar .who strong { color: var(--ink); }
+.toolbar .row { flex: 1 1 100%; min-width: 0; display: flex; gap: 8px; align-items: center; }
+.toolbar select { flex: 1; min-width: 0; }
+button.linklike {
+  background: none; border: 0; padding: 2px 4px; color: var(--muted);
+  text-decoration: underline; font-weight: 600; font-size: 13px;
+}
+button.linklike:hover:not(:disabled) { background: none; color: var(--ink); }
+
+select, input, button { font: inherit; color: inherit; }
+select, input {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+  padding: 6px 8px;
+}
+button {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+  padding: 5px 10px; cursor: pointer; font-weight: 700;
+}
+button:hover:not(:disabled) { border-color: #4a5560; background: #1b222a; }
+button:disabled { opacity: .35; cursor: not-allowed; }
+button.danger:hover:not(:disabled) { border-color: var(--hp); color: var(--red); }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* ---------- ficha ---------- */
+.card { max-width: 560px; margin: 0 auto; padding-bottom: 56px; }
+.empty { max-width: 560px; margin: 40px auto; padding: 0 12px; color: var(--muted); }
+
+.banner {
+  position: relative; height: 230px; overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, .05) 35%, rgba(11, 14, 17, .95) 100%),
+    radial-gradient(ellipse 60% 55% at 28% 55%, rgba(120, 150, 125, .45), transparent 70%),
+    radial-gradient(ellipse 45% 40% at 80% 18%, rgba(230, 180, 34, .28), transparent 70%),
+    radial-gradient(ellipse 80% 60% at 50% 100%, #141c18, transparent 75%),
+    linear-gradient(135deg, #1a2420, #0c1210);
+}
+.banner::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: repeating-linear-gradient(100deg, rgba(255, 255, 255, .035) 0 2px, transparent 2px 9px);
+}
+.tags {
+  position: absolute; top: 10px; right: 10px; z-index: 1;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 3px;
+}
+.tag {
+  background: rgba(0, 0, 0, .8); color: var(--gold);
+  font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
+  padding: 1px 8px;
+}
+
+h1 { margin: 14px 12px 0; font-size: 17px; line-height: 1.3; }
+.hl { padding: 1px 6px; font-weight: 800; }
+.hl-white { background: #fff; color: #000; }
+.sub { margin: 2px 12px 8px; font-weight: 800; }
+.line { margin: 6px 12px; }
+.muted { color: var(--muted); }
+.low { color: var(--red); }
+
+/* ---------- PV / PM ---------- */
+.vital { margin: 8px 12px; }
+.vrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.vrow strong { font-size: 17px; }
+.btns { margin-left: auto; display: inline-flex; gap: 4px; }
+.btns button { min-width: 38px; padding: 3px 6px; }
+.bar { height: 7px; margin-top: 5px; background: #222a31; border-radius: 4px; overflow: hidden; }
+.bar i { display: block; height: 100%; transition: width .2s ease; }
+.hp .bar i { background: var(--hp); }
+.mp .bar i { background: var(--mp); }
+
+/* ---------- condições ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 12px 10px; }
+.chip { border-radius: 999px; padding: 2px 12px; font-size: 13px; color: var(--muted); }
+/* O ":hover" genérico dos botões é mais específico que ".chip.on"; sem repetir o
+   estado ligado aqui, o chip ligado parecia desligado enquanto o mouse estava nele. */
+button.chip.on, button.chip.on:hover:not(:disabled) { background: var(--on); border-color: var(--on); color: #fff; }
+button.chip.on:hover:not(:disabled) { filter: brightness(1.12); }
+
+/* ---------- seções coloridas ---------- */
+.sec { display: inline-block; margin: 20px 12px 8px; padding: 2px 10px; font-size: 16px; font-weight: 800; color: #fff; }
+.sec.blue { background: var(--blue); }
+.sec.orange { background: var(--orange); }
+.body { margin: 0 12px; }
+
+.profile { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.profile label { display: flex; align-items: center; gap: 6px; }
+.profile #f-name { width: 190px; }
+.profile #f-level { width: 70px; }
+
+.attr { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0; }
+.alabel { width: 112px; font-weight: 800; }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; padding: 3px 9px; font-size: 13px; }
+.seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 6px 6px 0; }
+.seg button.on, .seg button.on:hover:not(:disabled) { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+/* ---------- inventário ---------- */
+.slots { display: flex; gap: 5px; margin: 2px 0 10px; }
+.slots i { flex: 1; height: 10px; border-radius: 3px; background: #222a31; }
+.slots i.full { background: var(--orange); }
+.items { list-style: none; margin: 0 0 10px; padding: 0; }
+.items li { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.items .iname { text-transform: capitalize; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.none { color: var(--muted); margin: 0 0 10px; }
+#add-form { display: flex; gap: 6px; flex-wrap: wrap; }
+#add-form #i-name { flex: 1; min-width: 140px; }
+#add-form #i-qty { width: 64px; }
+
+/* ---------- login ---------- */
+.authbox { max-width: 360px; margin: 56px auto 0; padding: 0 16px; }
+.authbox h1 { margin: 0 0 18px; }
+.authbox label { display: block; margin: 0 0 12px; font-weight: 800; }
+.authbox input { display: block; width: 100%; margin-top: 4px; padding: 9px 10px; font-weight: 600; }
+.hint { margin: 0 0 8px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.auth-error { min-height: 1.5em; margin: 0 0 8px; color: var(--red); font-size: 14px; }
+.auth-buttons { display: flex; gap: 8px; }
+.auth-buttons button { flex: 1; padding: 9px 10px; }
+button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+button.primary:hover:not(:disabled) { background: #2f78c4; border-color: #2f78c4; }
+
+/* ---------- aviso de erro ---------- */
+#toast {
+  position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 20px);
+  max-width: min(92vw, 460px); padding: 10px 16px; border-radius: 8px;
+  background: #3a1517; border: 1px solid var(--hp); color: #ffd9d6;
+  opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  .bar i, #toast { transition: none; }
+}
