@@ -3,7 +3,7 @@ import re
 import uuid
 import os
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Dict,List, Optional, Tuple,NamedTuple
 
 folder = Path(__file__).resolve().parent / "sheets"
 
@@ -13,6 +13,17 @@ fields = ("level", "vigor", "dexterity", "might", "willpower", "dice")
 Attrs = tuple[int, ...]
 
 ID_RE = re.compile(r"[0-9a-f]{8}")
+
+
+
+class Sheet(NamedTuple):
+    name: str
+    attrs: Attrs
+    inventory: Dict[str, int]
+    conditions: List[str]
+    hp: Optional[int] = None    # PV atual; None = cheio (acompanha o máximo)
+    mp: Optional[int] = None    # PM atual; None = cheio
+
 
 
 def _path(id_: str) -> Path:
@@ -25,6 +36,11 @@ def _path(id_: str) -> Path:
 def new_id() -> str:
     # impede de sobrescrever arquivos com nome igual, cria um codigo de 8 digitos
     return uuid.uuid4().hex[:8]
+    if not _path(id_).exists():
+            return id_
+
+ 
+    
 
 
 def _owner_of(file_path: Path) -> Optional[str]:
@@ -34,14 +50,33 @@ def _owner_of(file_path: Path) -> Optional[str]:
     except (OSError, json.JSONDecodeError, AttributeError):
         return None
 
+def _check_conditions(data: object) -> List[str]:
+    if not isinstance(data, list):
+        raise ValueError("conditions must be a list")
+    names = set()
+    for item in data:
+        if not isinstance(item, str) or not item.strip():
+            raise ValueError("condition names must be non-empty text")
+        names.add(item.strip().lower())
+    return sorted(names)
 
-def save_data(id_: str, name: str, attrs: Attrs, inventory=None, owner=None) -> None:
 
-    if attrs is None or len(attrs) != len(fields):
-        raise ValueError(f"attrs must have {len(fields)} : values{fields}")
+def _check_vital(value: object, label: str) -> Optional[int]:
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError(f"{label} must be null or an integer >= 0")
+    return value
 
-    if inventory is None:
-        inventory = {}
+def save_sheet(id_: str, sheet: Sheet, owner: Optional[str] = None) -> None:
+    """Salva (ou sobrescreve) a ficha 'id_' inteira."""
+    if sheet.attrs is None or len(sheet.attrs) != len(fields):
+        raise ValueError(f"attrs must have {len(fields)} values: {fields}")
+
+    # Valida ANTES de escrever: dado inválido nunca chega ao disco.
+    conditions = _check_conditions(sheet.conditions)
+    hp = _check_vital(sheet.hp, "hp")
+    mp = _check_vital(sheet.mp, "mp")
 
     file_path = _path(id_)
 
@@ -52,10 +87,13 @@ def save_data(id_: str, name: str, attrs: Attrs, inventory=None, owner=None) -> 
 
     content = {
         "id": id_,
-        "name": name,
+        "name": sheet.name,
         "owner": owner,
-        "attrs": dict(zip(fields, attrs)),
-        "inventory": inventory,
+        "attrs": dict(zip(fields, sheet.attrs)),
+        "inventory": sheet.inventory,
+        "conditions": conditions,
+        "hp": hp,
+        "mp": mp,
     }
 
     folder.mkdir(exist_ok=True)
@@ -66,6 +104,21 @@ def save_data(id_: str, name: str, attrs: Attrs, inventory=None, owner=None) -> 
         json.dumps(content, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     os.replace(temporary, file_path)
+
+
+def save_data(id_: str, name: str, attrs: Attrs, inventory=None, owner=None,
+              conditions=None, hp=None, mp=None) -> None:
+    """Mesma assinatura de antes (conditions, hp e mp são opcionais e vêm por último).
+
+    Atenção: grava a ficha inteira. Chamar sem conditions/hp/mp numa ficha que já
+    tinha esses dados os zera. Para mudar só uma parte, use load_sheet + save_sheet.
+    """
+    if inventory is None:
+        inventory = {}
+    if conditions is None:
+        conditions = []
+    save_sheet(id_, Sheet(name, attrs, inventory, conditions, hp, mp), owner)
+
 
 
 def load_data(id_: str, owner=None) -> Tuple[str, Attrs, dict]:
