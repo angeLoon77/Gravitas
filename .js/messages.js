@@ -22,6 +22,15 @@ const EXACT = {
   "You can't remove more items than you have": "Você não tem tantos itens para remover.",
   "You can only assign a maximum of 4 points to each attribute.": "Cada atributo aceita no máximo 4 pontos.",
   "You must assign at least 1 point to each attribute.": "Cada atributo precisa de pelo menos 1 ponto.",
+  "Invalid invite code.": "Código de convite inválido.",
+  "Only the GM can do this.": "Só o mestre pode fazer isso.",
+  "Player not found in this campaign.": "Jogador não encontrado nesta campanha.",
+  "The GM cannot leave; delete the campaign instead.": "O mestre não pode sair: exclua a campanha.",
+  "The GM does not bring a sheet.": "O mestre não leva ficha para a campanha.",
+  "This campaign is full.": "Esta campanha está cheia.",
+  "You are the GM of this campaign.": "Você é o mestre desta campanha.",
+  "Could not create a campaign, try again.": "Não deu para criar agora. Tente de novo.",
+  "Could not create a code, try again.": "Não deu para criar o código agora. Tente de novo.",
   "Could not reach the server. Check your connection and try again.":
     "Não foi possível falar com o servidor. Confira a conexão e tente de novo.",
 };
@@ -33,6 +42,10 @@ const PATTERNS = [
     (m) => `A senha deve ter de ${m[1]} a ${m[2]} caracteres.`],
   [/^Cannot add (\d+) (.+) item\(s\): only (\d+) free$/,
     (m) => `Não cabe: só há ${m[3]} espaço(s) livre(s) no inventário.`],
+  [/^A campaign can have at most (\d+) NPCs\.$/, (m) => `Uma campanha aceita no máximo ${m[1]} NPCs.`],
+  [/^Name must have at most (\d+) characters\.$/, (m) => `O nome aceita no máximo ${m[1]} caracteres.`],
+  [/^You can be the GM of at most (\d+) campaigns\.$/, (m) => `Você pode ser mestre de no máximo ${m[1]} campanhas.`],
+  [/^campaign .* not found$/i, () => "Campanha não encontrada."],
   [/not found/i, () => "Ficha não encontrada."],
 ];
 
