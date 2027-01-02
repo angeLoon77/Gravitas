@@ -4,4 +4,6 @@ sheets/
 users/
 __pycache__ 
 instance/
+tests/
 .venv/
+.env
