@@ -169,4 +169,65 @@ export class GravitasClient {
   deleteSheet(id) {
     return this._call("DELETE", `/api/sheets/${part(id)}`);
   }
+
+  // ------------------------------------------------------------ campanhas
+  /** [{ id, name, gm, role, members }, ...]: as campanhas de que a pessoa participa (como mestre ou jogador). */
+  listCampaigns() {
+    return this._call("GET", "/api/campaigns");
+  }
+
+  /** Quem cria vira o mestre. Devolve a campanha já no formato de getCampaign. */
+  createCampaign(name) {
+    return this._call("POST", "/api/campaigns", { name });
+  }
+
+  /** Entra com o código de convite levando uma das próprias fichas. */
+  joinCampaign(code, sheetId) {
+    return this._call("POST", "/api/campaigns/join", { code, sheet_id: sheetId });
+  }
+
+  /** A tela da campanha: jogadores e NPCs só com o essencial (nome, nível, PV/PM, condições). */
+  getCampaign(id) {
+    return this._call("GET", `/api/campaigns/${part(id)}`);
+  }
+
+  /** Troca a ficha que a pessoa leva para a campanha. */
+  setCampaignSheet(id, sheetId) {
+    return this._call("PUT", `/api/campaigns/${part(id)}/me`, { sheet_id: sheetId });
+  }
+
+  leaveCampaign(id) {
+    return this._call("DELETE", `/api/campaigns/${part(id)}/me`);
+  }
+
+  /** Só o mestre. Apaga a campanha e os NPCs; as fichas dos jogadores continuam. */
+  deleteCampaign(id) {
+    return this._call("DELETE", `/api/campaigns/${part(id)}`);
+  }
+
+  /** Só o mestre: o código antigo deixa de valer. */
+  newInviteCode(id) {
+    return this._call("POST", `/api/campaigns/${part(id)}/invite`);
+  }
+
+  kickPlayer(id, username) {
+    return this._call("DELETE", `/api/campaigns/${part(id)}/members/${part(username)}`);
+  }
+
+  createNpc(id, name) {
+    return this._call("POST", `/api/campaigns/${part(id)}/npcs`, { name });
+  }
+
+  deleteNpc(id, npcId) {
+    return this._call("DELETE", `/api/campaigns/${part(id)}/npcs/${part(npcId)}`);
+  }
+
+  /** Mestre: PV/PM de um jogador ou NPC da campanha. hp e mp são VARIAÇÕES, como em changeVitals. */
+  gmChangeVitals(id, sheetId, { hp = 0, mp = 0 } = {}) {
+    return this._call("POST", `/api/campaigns/${part(id)}/sheets/${part(sheetId)}/vitals`, { hp, mp });
+  }
+
+  gmSetCondition(id, sheetId, key, active) {
+    return this._call("PUT", `/api/campaigns/${part(id)}/sheets/${part(sheetId)}/conditions/${part(key)}`, { active });
+  }
 }
