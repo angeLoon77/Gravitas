@@ -114,35 +114,4 @@ details[open] summary { margin-bottom: 12px; }
 }
 .status { background: #2b2b40; border: 1px solid var(--line); }
 .notice { background: #3a1e25; border: 1px solid var(--danger); bottom: 64px; }
-
-/* ---------- campanhas ---------- */
-.row.between { justify-content: space-between; }
-.block { display: block; }
-.list-item .tag { margin-left: 8px; }
-
-.live { font-size: 0.85rem; color: var(--ok); }
-.live.off { color: var(--muted); }
-
-.tag {
-  display: inline-block; border: 1px solid var(--line); border-radius: 999px;
-  padding: 1px 10px; font-size: 0.8rem; color: var(--muted);
-}
-.tag.gm { border-color: var(--accent); color: var(--accent); }
-.tags { display: flex; flex-wrap: wrap; gap: 6px; }
-
-.invite-code {
-  border: 1px dashed var(--accent); border-radius: 8px; padding: 4px 12px;
-  color: var(--accent); font-size: 1.2rem; font-weight: 700; letter-spacing: 0.12em;
-}
-
-.mini { padding: 12px; gap: 10px; min-width: 0; }
-.mini.crisis { border-color: var(--danger); }
-.mini-head { gap: 4px 10px; }
-.mini p { margin: 0; }
-.mini-name { overflow-wrap: anywhere; }
-.mini .chips .chip { min-height: 36px; padding: 4px 12px; font-size: 0.9rem; }
-.mini .vital .row button { min-height: 38px; }
-.vital.hp progress { accent-color: var(--danger); }
-.vital.mp progress { accent-color: var(--accent); }
-
 [hidden] { display: none !important; }
